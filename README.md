@@ -6,6 +6,8 @@ A small, offline-first workout tracker for a rotating split (by default **Legs A
 
 ## Features
 
+Clean light and dark themes that follow your phone, condensed display type, and a floating tab bar. Fonts are bundled so it looks the same offline.
+
 - **Knows what's next:** rotates through your split and shows the next workout. You can still start any workout.
 - **Remembers your weights:** each set is pre-filled with the weight from your last session, with last time's reps as a hint.
 - **Personal records:** heaviest set and estimated 1-rep max (Epley) for every lift, new PRs on the finish screen, and a per-lift history.
