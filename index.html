@@ -47,6 +47,7 @@ h1,h2,h3{font-family:var(--D);font-weight:700;line-height:1;margin:0}
 
 <style>
 .nx{padding:18px 0 6px}.nx .xs{font-weight:600;color:var(--mute)}.nx h1{font-size:clamp(64px,22vw,104px);letter-spacing:-.02em;margin:4px 0 2px}
+.wk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0 18px}.wk button{display:flex;align-items:center;gap:10px;background:var(--sf);box-shadow:var(--sh);padding:10px 12px;border-radius:16px;text-align:left;min-height:62px;border:2px solid transparent}.wk button[aria-selected=true]{border-color:var(--acc)}.wk .c{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none;color:#fff}.wk .c svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.wk .dn .c{background:var(--acc);border-color:var(--acc)}.wk b{display:block;font-weight:600;font-size:15px;line-height:1.25}.wk small{font-size:12px;color:var(--mute)}
 .trk{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin:16px 0 20px}.trk button{display:grid;gap:6px;align-content:start;font-size:13px;font-weight:600;color:var(--mute);padding:6px 0 4px;border-radius:10px;text-align:left;min-height:44px}.trk i{height:5px;border-radius:3px;background:var(--line)}.trk .on{color:var(--ink)}.trk .on i{background:var(--acc)}.trk span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .li{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}.li:last-child{border:0;padding-bottom:2px}.li:first-child{padding-top:2px}
 .li .n{flex:1}.addl{display:flex;align-items:center;gap:10px;width:100%;color:var(--acc);font-weight:600;padding:12px 0 2px;border-top:1px solid var(--line);text-align:left;border-radius:0}.addl i{font-style:normal;width:28px;height:28px;border-radius:50%;background:var(--accs);display:grid;place-items:center;font-size:18px;line-height:1}.li b{font-weight:600}.li .v{text-align:right}.big{font-family:var(--D);font-weight:700;font-size:22px;line-height:1.1}
@@ -71,7 +72,7 @@ h1,h2,h3{font-family:var(--D);font-weight:700;line-height:1;margin:0}
 .tk{width:48px;height:48px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;color:var(--mute);transition:all .2s}.tk svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .set.dn .tk{background:var(--acc);border-color:var(--acc);color:#fff}.set.dn .num{background:var(--accs);color:var(--acc)}.set.dn .sn{background:var(--acc);color:#fff}
 .add{color:var(--acc);font-weight:600;font-size:15px;padding:0 4px;margin-top:6px}
-.sw{font-size:13px;color:var(--acc);font-weight:600}
+.sw{font-size:13px;color:var(--acc);font-weight:600}.up{display:flex;gap:8px;align-items:center;background:var(--accs);color:var(--acc);border-radius:12px;padding:8px 12px;font-size:14px;font-weight:600;margin:0 0 10px}.note{width:100%;border:0;border-radius:12px;background:var(--sf2);padding:10px 12px;font-size:15px;margin-top:10px;resize:none;min-height:44px}.hn{font-size:13px;color:var(--mute);font-style:italic}
 </style>
 
 <style>
@@ -143,6 +144,11 @@ const ago=s=>{const n=days(s);return n<=0?'today':n==1?'yesterday':n+' days ago'
 const num=v=>{if(v===''||v==null)return null;const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:null};
 const fw=w=>w==null?'':String(Math.round(w*100)/100);
 const U=()=>cfg.unit||'kg';
+const INC=()=>cfg.inc||(U()==='lb'?5:2.5);
+const wkStart=()=>{const d=pd(today());d.setDate(d.getDate()-((d.getDay()+6)%7));return d};
+const thisWeek=wid=>{const ws=wkStart();return sessions.find(s=>s.wid===wid&&pd(s.date)>=ws)};
+const topRep=r=>{const m=String(r||'').match(/\d+/g);return m?+m[m.length-1]:0};
+function suggest(){const i=cfg.split.findIndex(w=>!thisWeek(w.id));if(i>=0)return i;let b=0,bd=Infinity;cfg.split.forEach((w,k)=>{const s=sessions.find(x=>x.wid===w.id);const t=s?s.end:0;if(t<bd){bd=t;b=k}});return b}
 const e1=(w,r)=>r<=1?w:w*(1+r/30);
 const sortS=()=>sessions.sort((a,b)=>(b.end||0)-(a.end||0));
 const doneSets=ex=>(ex.sets||[]).filter(s=>num(s.r)>0).map(s=>({w:num(s.w)||0,r:num(s.r)}));
@@ -163,18 +169,19 @@ async function persist(){try{if(navigator.storage&&navigator.storage.persist)awa
 /* views */
 function todayHTML(){
  if(!cfg.split.length)return`<div class="wrap nx"><h1>No plan</h1><p class="muted">Add a workout in Plan.</p></div>`;
- if(!(Number.isInteger(sel)&&sel>=0&&sel<cfg.split.length))sel=cfg.next;
- const n=cfg.split[sel],isNext=sel===cfg.next;
- const L=sessions[0];const in7=sessions.filter(s=>days(s.date)<7).length,in30=sessions.filter(s=>days(s.date)<30);
+ const sg=suggest();if(!(Number.isInteger(sel)&&sel>=0&&sel<cfg.split.length))sel=sg;
+ const n=cfg.split[sel],dw=thisWeek(n.id),nDone=cfg.split.filter(w=>thisWeek(w.id)).length,all=nDone===cfg.split.length;
+ const in7=sessions.filter(s=>days(s.date)<7).length,in30=sessions.filter(s=>days(s.date)<30);
  const prs=in30.reduce((a,s)=>a+((s.prs||[]).length),0);
- const lastThis=sessions.find(s=>s.wid===n.id);
- return`<div class="wrap"><section class="nx"><div class="xs">${isNext?'Up next':'Picked instead of '+esc(cfg.split[cfg.next].name)} · ${lastThis?'last done '+ago(lastThis.date):'not done yet'}</div><h1>${esc(n.name)}</h1><div class="muted sm">${n.ex.length} exercise${n.ex.length==1?'':'s'} · ${n.ex.reduce((a,e)=>a+e.s,0)} sets</div>
- <div class="trk" role="tablist" aria-label="Choose workout">${cfg.split.map((w,i)=>`<button role="tab" data-a="sel" data-wi="${i}" aria-selected="${i===sel}" class="${i===sel?'on':''}"><i></i><span>${esc(w.name)}</span></button>`).join('')}</div>
+ const dname=d=>pd(d).toLocaleDateString(undefined,{weekday:'short'});
+ const sub=dw?'Already done this week on '+dname(dw.date):sel===sg?(all?'Week complete · this one was longest ago':'Suggested · not done this week'):'Not done this week';
+ return`<div class="wrap"><section class="nx"><div class="xs">${esc(sub)}</div><h1>${esc(n.name)}</h1><div class="muted sm">${n.ex.length} exercise${n.ex.length==1?'':'s'} · ${n.ex.reduce((a,e)=>a+e.s,0)} sets</div>
+ <div class="lbl" style="margin:18px 0 0">This week · ${nDone} of ${cfg.split.length} done</div>
+ <div class="wk" role="tablist" aria-label="This week's sessions">${cfg.split.map((w,i)=>{const d=thisWeek(w.id);return`<button role="tab" data-a="sel" data-wi="${i}" aria-selected="${i===sel}" class="${d?'dn':''}"><span class="c">${d?IC.ok:''}</span><span><b>${esc(w.name)}</b><small>${d?'Done '+dname(d.date):'To do'}</small></span></button>`}).join('')}</div>
  <button class="btn pri" data-a="start" data-wi="${sel}">Start ${esc(n.name)}</button></section>
  <div class="lbl">Exercises in ${esc(n.name)}</div><div class="card">${n.ex.map((e,ei)=>{const l=last(e.n),p=pr(e.n);return`<div class="li"><div class="n"><b>${esc(e.n)}</b><div class="xs muted">${e.s} × ${esc(e.r)}${e.alts.length?' · swap: '+esc(e.alts.slice(0,2).join(', ')):''}</div></div><div class="v">${l?`<div class="big">${esc(st(bestOf(l.sets)))}</div>`:'<div class="xs muted">New</div>'}${p?`<div class="xs muted">PR ${esc(prStr(p))}</div>`:''}</div><button class="ib" data-a="rmPE" data-wi="${sel}" data-ei="${ei}" aria-label="Remove ${esc(e.n)} from ${esc(n.name)}">${IC.x}</button></div>`}).join('')}
  <button class="addl" data-a="addPlanEx" data-wi="${sel}"><i>+</i>Add exercise to ${esc(n.name)}</button></div>
- <div class="lbl">Activity</div><div class="st"><div><b>${in7}</b><span class="xs muted">workouts this week</span></div><div><b>${in30.length}</b><span class="xs muted">in 30 days</span></div><div><b>${prs}</b><span class="xs muted">PRs in 30 days</span></div></div>
- ${L?`<p class="xs muted" style="margin:14px 2px 0">Last session: ${esc(L.wn)}, ${ago(L.date)}</p>`:''}</div>`}
+ <div class="lbl">Activity</div><div class="st"><div><b>${in7}</b><span class="xs muted">workouts this week</span></div><div><b>${in30.length}</b><span class="xs muted">in 30 days</span></div><div><b>${prs}</b><span class="xs muted">PRs in 30 days</span></div></div></div>`}
 
 function prog(){let t=0,d=0;active.ex.forEach(e=>e.sets.forEach(s=>{t++;if(s.d)d++}));return{t,d}}
 function wHTML(){const a=active,low=a.feel==='Tired'||a.feel==='Sore',p=prog();
@@ -190,9 +197,11 @@ function exHTML(e,i){const l=last(e.n,active.id),p=pr(e.n);
  return`<article class="card"><div class="exh"><div><h3>${esc(e.n)}</h3>${e.n!==e.orig?`<div class="sw">Swapped for ${esc(e.orig)}</div>`:''}</div>
  <button class="ib" data-a="swap" data-i="${i}" aria-label="Swap ${esc(e.n)}">${IC.swap}</button><button class="ib" data-a="rmEx" data-i="${i}" aria-label="Remove ${esc(e.n)}">${IC.x}</button></div>
  <div class="meta">${l?`<span>Last <b>${esc(setsStr(l.sets))}</b></span>`:'<span>First time</span>'}${p?`<span class="pill">PR ${esc(prStr(p))}</span>`:''}${e.tr?`<span>Target ${esc(e.tr)}</span>`:''}</div>
+ ${e.up?`<div class="up">↑ You hit ${topRep(e.tr)} reps last time. Weight raised by ${fw(e.up)} ${U()}.</div>`:''}
  <div class="set hd"><span>Set</span><span>${U()}</span><span>Reps</span><span></span></div>
  ${e.sets.map((s,j)=>setHTML(s,i,j)).join('')}
- <button class="add" data-a="addSet" data-i="${i}">+ Add set</button></article>`}
+ <button class="add" data-a="addSet" data-i="${i}">+ Add set</button>
+ <textarea class="note" rows="1" data-note="${i}" placeholder="Note: seat height, grip, how it felt" aria-label="Note for ${esc(e.n)}">${esc(e.note||'')}</textarea></article>`}
 function setHTML(s,i,j){return`<div class="set${s.d?' dn':''}" data-i="${i}" data-j="${j}"><button class="sn" data-a="rmSet" aria-label="Remove set ${j+1}" title="Tap twice to remove">${j+1}</button>
  <input class="num" inputmode="decimal" data-f="w" value="${esc(s.w)}" placeholder="–" aria-label="Weight, set ${j+1}">
  <input class="num" inputmode="numeric" data-f="r" value="${esc(s.r)}" placeholder="${esc(s.ph||'–')}" aria-label="Reps, set ${j+1}">
@@ -202,7 +211,7 @@ function histHTML(){const in30=sessions.filter(s=>days(s.date)<30).length;
  return`<div class="wrap"><section class="hd2"><h1>History</h1><p>${sessions.length} workout${sessions.length==1?'':'s'} · ${in30} in the last 30 days</p></section>
  ${sessions.length?sessions.map(s=>{const o=openHist===s.id,mins=s.end&&s.start?Math.round((s.end-s.start)/6e4):0,d=pd(s.date);
  return`<article class="card"><button class="hs" data-a="hist" data-id="${esc(s.id)}" aria-expanded="${o}"><span class="dt"><b>${d.getDate()}</b><span>${d.toLocaleDateString(undefined,{month:'short'})}</span></span><span class="n"><b>${esc(s.wn)}</b><br><span class="sm muted">${d.toLocaleDateString(undefined,{weekday:'long'})}${mins?' · '+mins+' min':''}${s.feel?' · '+esc(s.feel):''}</span></span>${(s.prs||[]).length?`<span class="pill">${s.prs.length} PR</span>`:''}</button>
- ${o?`<div class="hx">${s.ex.map(e=>`<div class="li"><div class="n"><b>${esc(e.n)}</b>${(s.prs||[]).includes(e.n)?' <span class="pill">PR</span>':''}<div class="sm muted">${esc(setsStr(doneSets(e)))}</div></div></div>`).join('')}
+ ${o?`<div class="hx">${s.ex.map(e=>`<div class="li"><div class="n"><b>${esc(e.n)}</b>${(s.prs||[]).includes(e.n)?' <span class="pill">PR</span>':''}<div class="sm muted">${esc(setsStr(doneSets(e)))}</div>${e.note?`<div class="hn">${esc(e.note)}</div>`:''}</div></div>`).join('')}
  <div class="row" style="justify-content:space-between;margin-top:8px"><button class="lnk" data-a="copyS" data-id="${esc(s.id)}">Copy as note</button><button class="lnk dg" data-a="delS" data-id="${esc(s.id)}">Delete</button></div></div>`:''}</article>`}).join(''):'<div class="card muted">Finished workouts show up here.</div>'}</div>`}
 
 function liftStats(n){const h=[];for(const s of sessions){const x=s.ex.find(e=>e.n===n);if(!x)continue;const d=doneSets(x);if(!d.length)continue;h.push({date:s.date,top:bestOf(d),e:Math.max(...d.map(t=>e1(t.w,t.r)))})}return h}
@@ -214,15 +223,15 @@ function drawLifts(){const q=liftQ.trim().toLowerCase();const seen=[];sessions.f
  let bars='';if(o){const r=h.slice(0,10).reverse(),mx=Math.max(...r.map(x=>x.e))||1;bars=`<div class="bars"><div class="xs muted">Estimated 1-rep max per session</div>${r.map(x=>`<div class="bar"><span class="muted">${esc(pd(x.date).toLocaleDateString(undefined,{day:'numeric',month:'short'}))}</span><span><i style="width:${Math.max(4,x.e/mx*100)}%"></i></span><span class="r">${esc(st(x.top))}</span></div>`).join('')}</div>`}
  return`<article class="card"><button class="hs" data-a="lift" data-n="${esc(n)}" aria-expanded="${o}"><span class="n"><b>${esc(n)}</b><br><span class="sm muted">${h.length} session${h.length==1?'':'s'} · ${ago(h[0].date)}</span></span><span style="text-align:right"><span class="big">${esc(p.w>0?fw(p.w)+' '+U():p.r+' reps')}</span><br><span class="xs muted">${p.w>0?'× '+p.r+' · e1RM '+fw(Math.round(p.e*10)/10):'best set'}</span></span></button>${bars}</article>`}).join(''):'<div class="card muted">Your records appear after your first workout.</div>'}
 
-function planHTML(){return`<div class="wrap"><section class="hd2"><h1>Plan</h1><p>Workouts rotate in this order. Changes save as you type.</p></section>
- ${cfg.split.map((w,wi)=>`<article class="card"><div class="row" style="flex-wrap:nowrap"><input class="txt wn" data-p="name" data-wi="${wi}" value="${esc(w.name)}" aria-label="Workout name">${wi===cfg.next?'<span class="tag">Up next</span>':`<button class="lnk" data-a="setNext" data-wi="${wi}">Make next</button>`}</div>
+function planHTML(){return`<div class="wrap"><section class="hd2"><h1>Plan</h1><p>Your weekly sessions. Changes save as you type.</p></section>
+ ${cfg.split.map((w,wi)=>`<article class="card"><div class="row" style="flex-wrap:nowrap"><input class="txt wn" data-p="name" data-wi="${wi}" value="${esc(w.name)}" aria-label="Workout name"></div>
  ${w.ex.map((e,ei)=>`<div class="pe"><input class="txt" data-p="n" data-wi="${wi}" data-ei="${ei}" value="${esc(e.n)}" aria-label="Exercise name" style="font-weight:600">
  <div class="p2"><label>Sets<input class="txt" inputmode="numeric" data-p="s" data-wi="${wi}" data-ei="${ei}" value="${e.s}"></label><label>Reps<input class="txt" data-p="r" data-wi="${wi}" data-ei="${ei}" value="${esc(e.r)}"></label></div>
  <input class="txt sm" data-p="alts" data-wi="${wi}" data-ei="${ei}" value="${esc(e.alts.join(', '))}" placeholder="Swap options, comma separated" aria-label="Swap options">
  <div class="row" style="justify-content:space-between"><span class="row"><button class="lnk" data-a="mvE" data-d="-1" data-wi="${wi}" data-ei="${ei}">Move up</button><button class="lnk" data-a="mvE" data-d="1" data-wi="${wi}" data-ei="${ei}">Move down</button></span><button class="lnk dg" data-a="rmE" data-wi="${wi}" data-ei="${ei}">Remove</button></div></div>`).join('')}
  <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:6px"><button class="lnk" data-a="addE" data-wi="${wi}">+ Add exercise</button><span class="row">${wi?`<button class="lnk" data-a="mvW" data-wi="${wi}">Move earlier</button>`:''}<button class="lnk dg" data-a="rmW" data-wi="${wi}">Delete</button></span></div></article>`).join('')}
  <button class="btn" data-a="addW">Add workout</button>
- <div class="lbl">Settings</div><div class="card p2"><label>Units<select id="unit" class="txt"><option${U()==='kg'?' selected':''}>kg</option><option${U()==='lb'?' selected':''}>lb</option></select></label><label>Rest timer (sec)<input id="restS" class="txt" inputmode="numeric" value="${cfg.rest}"></label></div>
+ <div class="lbl">Settings</div><div class="card p2"><label>Units<select id="unit" class="txt"><option${U()==='kg'?' selected':''}>kg</option><option${U()==='lb'?' selected':''}>lb</option></select></label><label>Rest timer (sec)<input id="restS" class="txt" inputmode="numeric" value="${cfg.rest}"></label><label>Weight jump (${U()})<input id="incS" class="txt" inputmode="decimal" value="${fw(INC())}"></label></div><p class="xs muted" style="margin:-4px 2px 0">When you hit the top of the rep range on every set, the next session starts this much heavier.</p>
  <div class="lbl">Backup</div><div class="card"><p class="sm muted" style="margin:0 0 10px">Your data lives only on this phone. Save a backup now and then, and restore it after reinstalling or on a new phone.</p>
  <div class="row" style="justify-content:space-between"><button class="lnk" data-a="dl">Download backup</button><button class="lnk" data-a="backup">Copy backup</button><label class="lnk" style="display:inline-flex;align-items:center;min-height:44px;cursor:pointer">Restore file<input type="file" id="impF" accept="application/json,.json" hidden></label></div>
  <textarea id="imp" class="txt" rows="2" placeholder="Or paste a backup here" style="margin-top:8px"></textarea><button class="lnk" data-a="import">Import pasted backup</button></div></div>`}
@@ -237,10 +246,13 @@ function clock(){const c=$('#clock');if(c&&active){const m=Math.floor((Date.now(
 function drawProg(){const p=prog(),t=$('#progT'),b=$('#progB');if(t)t.textContent=p.d+' of '+p.t+' sets';if(b)b.style.width=(p.t?p.d/p.t*100:0)+'%'}
 
 /* actions */
-function mkEx(n,s,r,orig){n=n.trim();const l=last(n);const tgt=String(r||'').split(/[-–]/)[0].trim();
- return{n,orig:orig||n,tr:r||'',sets:Array.from({length:Math.max(+s||3,1)},(_,j)=>{const p=l&&l.sets[Math.min(j,l.sets.length-1)];return{w:p&&p.w>0?fw(p.w):'',r:'',ph:p?String(p.r):tgt,d:false}})}}
+function lastEx(n){for(const s of sessions){const e=s.ex.find(x=>x.n===n);if(e&&doneSets(e).length)return e}return null}
+function mkEx(n,sc,r,orig){n=n.trim();const l=last(n),le=lastEx(n);const tgt=String(r||'').split(/[-–]/)[0].trim(),top=topRep(r);
+ let up=0;if(l&&top){const mx=Math.max(...l.sets.map(t=>t.w)),hv=l.sets.filter(t=>t.w===mx);if(mx>0&&hv.length>=Math.min(+sc||3,l.sets.length)&&hv.every(t=>t.r>=top))up=INC()}
+ const mx=l?Math.max(...l.sets.map(t=>t.w)):0;
+ return{n,orig:orig||n,tr:r||'',up,note:le&&le.note?le.note:'',sets:Array.from({length:Math.max(+sc||3,1)},(_,j)=>{const p=l&&l.sets[Math.min(j,l.sets.length-1)];const w=p&&p.w>0?(up&&p.w===mx?p.w+up:p.w):0;return{w:w?fw(w):'',r:'',ph:up?tgt:(p?String(p.r):tgt),d:false}})}}
 function start(i){const w=cfg.split[i];if(!w)return;active={id:'s'+Date.now(),wid:w.id,wn:w.name,date:today(),start:Date.now(),u:Date.now(),feel:'',ex:w.ex.filter(e=>e.n.trim()).map(e=>mkEx(e.n,e.s,e.r))};view='today';saveActive();render();scrollTo(0,0)}
-function finish(){const a=active;const ex=a.ex.map(e=>({n:e.n,orig:e.orig,sets:doneSets(e)})).filter(e=>e.sets.length);
+function finish(){const a=active;const ex=a.ex.map(e=>{const o={n:e.n,orig:e.orig,sets:doneSets(e)};if((e.note||'').trim())o.note=e.note.trim();return o}).filter(e=>e.sets.length);
  const prs=[];ex.forEach(e=>{const p=pr(e.n),t=bestOf(e.sets);if(p&&(t.w>p.w||(t.w===p.w&&t.r>p.r)))prs.push({n:e.n,t,old:p})});
  const s={id:a.id,wid:a.wid,wn:a.wn,date:a.date,start:a.start,end:Date.now(),feel:a.feel||'',ex,prs:prs.map(x=>x.n)};
  const wi=cfg.split.findIndex(w=>w.id===a.wid);if(wi>=0)cfg.next=(wi+1)%cfg.split.length;
@@ -251,9 +263,9 @@ function finish(){const a=active;const ex=a.ex.map(e=>({n:e.n,orig:e.orig,sets:d
  const vol=ex.reduce((v,e)=>v+e.sets.reduce((x,t)=>x+t.w*t.r,0),0),sets=ex.reduce((v,e)=>v+e.sets.length,0),mins=Math.round((s.end-s.start)/6e4);
  modal(`<h2>${esc(s.wn)} done</h2><div class="st"><div><b>${mins}</b><span class="xs muted">minutes</span></div><div><b>${sets}</b><span class="xs muted">sets</span></div><div><b>${Math.round(vol).toLocaleString()}</b><span class="xs muted">${U()} lifted</span></div></div>
  ${prs.length?`<div class="lbl">New personal records</div>${prs.map(p=>`<div class="prl"><span class="n">${esc(p.n)}</span><span class="big" style="color:var(--acc)">${esc(st(p.t))}</span><span class="xs muted">was ${esc(st(p.old))}</span></div>`).join('')}`:'<p class="muted" style="margin:18px 0 0">No new records today. Showing up is the work.</p>'}
- <p class="sm muted" style="margin:18px 0 6px">Next up: <b style="color:var(--ink)">${esc(cfg.split[cfg.next]?cfg.split[cfg.next].name:'')}</b></p>
+ <p class="sm muted" style="margin:18px 0 6px">This week: <b style="color:var(--ink)">${cfg.split.filter(w=>thisWeek(w.id)).length} of ${cfg.split.length}</b> sessions done</p>
  <button class="btn pri" data-a="close" style="margin-top:8px">Done</button><button class="btn flat" data-a="copyS" data-id="${esc(s.id)}">Copy as note</button>`)}
-function noteText(s){return`## ${s.wn} · ${fd(s.date)}\n${s.feel?'Feeling: '+s.feel+'\n':''}\n| Exercise | Sets (${U()} × reps) |\n|---|---|\n`+s.ex.map(e=>`| ${e.n}${(s.prs||[]).includes(e.n)?' (PR)':''} | ${doneSets(e).map(t=>t.w>0?fw(t.w)+'×'+t.r:'BW×'+t.r).join(', ')} |`).join('\n')}
+function noteText(s){return`## ${s.wn} · ${fd(s.date)}\n${s.feel?'Feeling: '+s.feel+'\n':''}\n| Exercise | Sets (${U()} × reps) |\n|---|---|\n`+s.ex.map(e=>`| ${e.n}${(s.prs||[]).includes(e.n)?' (PR)':''} | ${doneSets(e).map(t=>t.w>0?fw(t.w)+'×'+t.r:'BW×'+t.r).join(', ')}${e.note?' — '+e.note.replace(/\|/g,'/').replace(/\n/g,' '):''} |`).join('\n')}
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('Copied')}catch(e){modal(`<h2>Copy this</h2><textarea class="txt" rows="10" readonly>${esc(t)}</textarea><button class="btn pri" data-a="close" style="margin-top:12px">Done</button>`)}}
 function modal(h){$('#mIn').innerHTML=h;$('#modal').classList.add('open')}
 function closeM(){$('#modal').classList.remove('open');pickCtx=null}
@@ -326,10 +338,12 @@ document.addEventListener('click',ev=>{if(ev.target.id==='modal'){closeM();retur
  case'import':{try{importData(JSON.parse($('#imp').value));$('#imp').value=''}catch(e){toast('That backup could not be read')}break}
  }});
 document.addEventListener('input',ev=>{const t=ev.target;
+ if(t.dataset.note!=null&&active){active.ex[+t.dataset.note].note=t.value;t.style.height='auto';t.style.height=t.scrollHeight+'px';saveActive();return}
  if(t.dataset.f&&active){const{i,j}=setOf(t);active.ex[i].sets[j][t.dataset.f]=t.value;saveActive();return}
  if(t.id==='pq'){drawPl(t.value);return}
  if(t.id==='lq'){liftQ=t.value;drawLifts();return}
  if(t.id==='unit'){cfg.unit=t.value;saveCfg();return}
+ if(t.id==='incS'){const n=num(t.value);if(n>0){cfg.inc=n;saveCfg()}return}
  if(t.id==='restS'){const n=num(t.value);if(n>0){cfg.rest=Math.round(n);saveCfg()}return}
  if(t.dataset.p){const w=cfg.split[+t.dataset.wi],p=t.dataset.p;if(p==='name')w.name=t.value;else{const e=w.ex[+t.dataset.ei];if(p==='n')e.n=t.value;else if(p==='s')e.s=Math.max(1,parseInt(t.value)||1);else if(p==='r')e.r=t.value;else e.alts=t.value.split(',').map(x=>x.trim()).filter(Boolean)}saveCfg()}});
 document.addEventListener('focusin',ev=>{if(ev.target.classList.contains('num'))ev.target.select()});

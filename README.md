@@ -1,6 +1,6 @@
 # Lift log
 
-A small, offline-first workout tracker for a rotating split (by default **Legs A → Push → Legs B → Pull**). It is a single-page web app you install to your phone's Home Screen. No account, no server, no tracking: your data stays on your device.
+A small, offline-first workout tracker for a weekly split (by default **Legs A, Push, Legs B, Pull**). It is a single-page web app you install to your phone's Home Screen. No account, no server, no tracking: your data stays on your device.
 
 ![Lift log icon](icons/icon-192.png)
 
@@ -8,8 +8,10 @@ A small, offline-first workout tracker for a rotating split (by default **Legs A
 
 Clean light and dark themes that follow your phone, condensed display type, and a floating tab bar. Fonts are bundled so it looks the same offline.
 
-- **Knows what's next:** rotates through your split and shows the next workout. You can still start any workout.
+- **Weekly checklist:** see which of your sessions are done this week, in any order, and get a suggestion for what's left.
 - **Remembers your weights:** each set is pre-filled with the weight from your last session, with last time's reps as a hint.
+- **Automatic progression:** hit the top of your rep range on every set and the next session starts one weight jump heavier (2.5 kg by default).
+- **Notes per exercise:** seat height, grip, how it felt. The last note carries over to the next session.
 - **Personal records:** heaviest set and estimated 1-rep max (Epley) for every lift, new PRs on the finish screen, and a per-lift history.
 - **Swap by feel:** log how you feel (Strong / Normal / Tired / Sore) and swap any exercise for an alternative from your plan or any exercise you type. You can make a swap the new default.
 - **Rest timer** that starts when you tick a set.
