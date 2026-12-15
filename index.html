@@ -47,9 +47,9 @@ h1,h2,h3{font-family:var(--D);font-weight:700;line-height:1;margin:0}
 
 <style>
 .nx{padding:18px 0 6px}.nx .xs{font-weight:600;color:var(--mute)}.nx h1{font-size:clamp(64px,22vw,104px);letter-spacing:-.02em;margin:4px 0 2px}
-.trk{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin:16px 0 20px}.trk div{display:grid;gap:6px;font-size:12px;font-weight:600;color:var(--mute)}.trk i{height:5px;border-radius:3px;background:var(--line)}.trk .on{color:var(--ink)}.trk .on i{background:var(--acc)}.trk span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin:16px 0 20px}.trk button{display:grid;gap:6px;align-content:start;font-size:13px;font-weight:600;color:var(--mute);padding:6px 0 4px;border-radius:10px;text-align:left;min-height:44px}.trk i{height:5px;border-radius:3px;background:var(--line)}.trk .on{color:var(--ink)}.trk .on i{background:var(--acc)}.trk .nx2 i{background:light-dark(#b9c5ff,#34407a)}.trk span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .li{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}.li:last-child{border:0;padding-bottom:2px}.li:first-child{padding-top:2px}
-.li .n{flex:1}.li b{font-weight:600}.li .v{text-align:right}.big{font-family:var(--D);font-weight:700;font-size:22px;line-height:1.1}
+.li .n{flex:1}.addl{display:flex;align-items:center;gap:10px;width:100%;color:var(--acc);font-weight:600;padding:12px 0 2px;border-top:1px solid var(--line);text-align:left;border-radius:0}.addl i{font-style:normal;width:28px;height:28px;border-radius:50%;background:var(--accs);display:grid;place-items:center;font-size:18px;line-height:1}.li b{font-weight:600}.li .v{text-align:right}.big{font-family:var(--D);font-weight:700;font-size:22px;line-height:1.1}
 .alt{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.alt button{flex:none;background:var(--sf);box-shadow:var(--sh);padding:0 16px;font-weight:600;font-size:15px}
 .st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.st div{background:var(--sf);border-radius:18px;padding:14px;box-shadow:var(--sh)}.st b{display:block;font-family:var(--D);font-size:40px;line-height:1}
 </style>
@@ -131,7 +131,7 @@ const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return 
 function fixCfg(c){c=c&&Array.isArray(c.split)?c:clone(DEF);c.unit=c.unit||'kg';c.rest=c.rest||90;c.split.forEach((w,i)=>{w.id=w.id||'w'+i+Date.now();w.ex=(w.ex||[]).map(e=>({n:e.n||'Exercise',s:+e.s||3,r:e.r||'',alts:Array.isArray(e.alts)?e.alts:[]}))});if(!(c.next>=0&&c.next<c.split.length))c.next=0;return c}
 const local=ls.get(K)||{};
 let cfg=fixCfg(local.cfg?clone(local.cfg):null),sessions=Array.isArray(local.sessions)?local.sessions:[],active=local.active||null;
-let view='today',openHist=null,openLift=null,liftQ='',arm='',pickCtx=null;
+let sel=null,view='today',openHist=null,openLift=null,liftQ='',arm='',pickCtx=null;
 const rest={end:0,t:null,tok:0};
 
 const pad=n=>String(n).padStart(2,'0');
@@ -162,15 +162,19 @@ async function persist(){try{if(navigator.storage&&navigator.storage.persist)awa
 
 /* views */
 function todayHTML(){
- const n=cfg.split[cfg.next];if(!n)return`<div class="wrap nx"><h1>No plan</h1><p class="muted">Add a workout in Plan.</p></div>`;
+ if(!cfg.split.length)return`<div class="wrap nx"><h1>No plan</h1><p class="muted">Add a workout in Plan.</p></div>`;
+ if(!(Number.isInteger(sel)&&sel>=0&&sel<cfg.split.length))sel=cfg.next;
+ const n=cfg.split[sel],isNext=sel===cfg.next;
  const L=sessions[0];const in7=sessions.filter(s=>days(s.date)<7).length,in30=sessions.filter(s=>days(s.date)<30);
  const prs=in30.reduce((a,s)=>a+((s.prs||[]).length),0);
- return`<div class="wrap"><section class="nx"><div class="xs">${L?'Last session: '+esc(L.wn)+', '+ago(L.date):'Your first session'}</div><h1>${esc(n.name)}</h1><div class="muted sm">${n.ex.length} exercises · ${n.ex.reduce((a,e)=>a+e.s,0)} sets</div>
- <div class="trk">${cfg.split.map((w,i)=>`<div class="${i===cfg.next?'on':''}"><i></i><span>${esc(w.name)}</span></div>`).join('')}</div>
- <button class="btn pri" data-a="start" data-wi="${cfg.next}">Start workout</button></section>
- <div class="lbl">Today's lifts</div><div class="card">${n.ex.map(e=>{const l=last(e.n),p=pr(e.n);return`<div class="li"><div class="n"><b>${esc(e.n)}</b><div class="xs muted">${e.s} × ${esc(e.r)}</div></div><div class="v">${l?`<div class="big">${esc(st(bestOf(l.sets)))}</div>`:'<div class="xs muted">New</div>'}${p?`<div class="xs muted">PR ${esc(prStr(p))}</div>`:''}</div></div>`}).join('')}</div>
- ${cfg.split.length>1?`<div class="lbl">Or train something else</div><div class="alt">${cfg.split.map((w,i)=>i===cfg.next?'':`<button data-a="start" data-wi="${i}">${esc(w.name)}</button>`).join('')}</div>`:''}
- <div class="lbl">Activity</div><div class="st"><div><b>${in7}</b><span class="xs muted">workouts this week</span></div><div><b>${in30.length}</b><span class="xs muted">in 30 days</span></div><div><b>${prs}</b><span class="xs muted">PRs in 30 days</span></div></div></div>`}
+ const lastThis=sessions.find(s=>s.wid===n.id);
+ return`<div class="wrap"><section class="nx"><div class="xs">${isNext?'Up next':'Picked instead of '+esc(cfg.split[cfg.next].name)} · ${lastThis?'last done '+ago(lastThis.date):'not done yet'}</div><h1>${esc(n.name)}</h1><div class="muted sm">${n.ex.length} exercise${n.ex.length==1?'':'s'} · ${n.ex.reduce((a,e)=>a+e.s,0)} sets</div>
+ <div class="trk" role="tablist" aria-label="Choose workout">${cfg.split.map((w,i)=>`<button role="tab" data-a="sel" data-wi="${i}" aria-selected="${i===sel}" class="${i===sel?'on':''}${i===cfg.next&&i!==sel?' nx2':''}"><i></i><span>${esc(w.name)}</span></button>`).join('')}</div>
+ <button class="btn pri" data-a="start" data-wi="${sel}">Start ${esc(n.name)}</button></section>
+ <div class="lbl">Exercises in ${esc(n.name)}</div><div class="card">${n.ex.map((e,ei)=>{const l=last(e.n),p=pr(e.n);return`<div class="li"><div class="n"><b>${esc(e.n)}</b><div class="xs muted">${e.s} × ${esc(e.r)}${e.alts.length?' · swap: '+esc(e.alts.slice(0,2).join(', ')):''}</div></div><div class="v">${l?`<div class="big">${esc(st(bestOf(l.sets)))}</div>`:'<div class="xs muted">New</div>'}${p?`<div class="xs muted">PR ${esc(prStr(p))}</div>`:''}</div><button class="ib" data-a="rmPE" data-wi="${sel}" data-ei="${ei}" aria-label="Remove ${esc(e.n)} from ${esc(n.name)}">${IC.x}</button></div>`}).join('')}
+ <button class="addl" data-a="addPlanEx" data-wi="${sel}"><i>+</i>Add exercise to ${esc(n.name)}</button></div>
+ <div class="lbl">Activity</div><div class="st"><div><b>${in7}</b><span class="xs muted">workouts this week</span></div><div><b>${in30.length}</b><span class="xs muted">in 30 days</span></div><div><b>${prs}</b><span class="xs muted">PRs in 30 days</span></div></div>
+ ${L?`<p class="xs muted" style="margin:14px 2px 0">Last session: ${esc(L.wn)}, ${ago(L.date)}</p>`:''}</div>`}
 
 function prog(){let t=0,d=0;active.ex.forEach(e=>e.sets.forEach(s=>{t++;if(s.d)d++}));return{t,d}}
 function wHTML(){const a=active,low=a.feel==='Tired'||a.feel==='Sore',p=prog();
@@ -240,7 +244,7 @@ function finish(){const a=active;const ex=a.ex.map(e=>({n:e.n,orig:e.orig,sets:d
  const prs=[];ex.forEach(e=>{const p=pr(e.n),t=bestOf(e.sets);if(p&&(t.w>p.w||(t.w===p.w&&t.r>p.r)))prs.push({n:e.n,t,old:p})});
  const s={id:a.id,wid:a.wid,wn:a.wn,date:a.date,start:a.start,end:Date.now(),feel:a.feel||'',ex,prs:prs.map(x=>x.n)};
  const wi=cfg.split.findIndex(w=>w.id===a.wid);if(wi>=0)cfg.next=(wi+1)%cfg.split.length;
- active=null;stopRest();
+ active=null;sel=null;stopRest();
  if(ex.length){sessions.unshift(s);sortS()}
  cache();render();scrollTo(0,0);
  if(!ex.length){toast('Nothing logged, workout closed');return}
@@ -261,16 +265,19 @@ function drawRest(){const ms=rest.end-Date.now(),r=$('#rest');
  if(ms<=0){r.classList.add('go');$('#restL').textContent='Rest over';$('#restT').textContent='Go';$('#restBar').style.width='0';clearInterval(rest.t);try{navigator.vibrate&&navigator.vibrate(300)}catch(e){}const k=rest.tok;setTimeout(()=>{if(k===rest.tok)stopRest()},4000);return}
  r.classList.remove('go');$('#restL').textContent='Rest';const s=Math.ceil(ms/1000);$('#restT').textContent=Math.floor(s/60)+':'+pad(s%60);$('#restBar').style.width=Math.min(100,ms/(cfg.rest*1000)*100)+'%'}
 
-function openPicker(mode,i){const e=mode==='swap'?active.ex[i]:null;let alts=[];
+function openPicker(mode,i){const e=mode==='swap'?active.ex[i]:null;let alts=[];const inPlan=mode==='plan'?cfg.split[i].ex.map(x=>x.n.trim()):[];
  if(e){const w=cfg.split.find(w=>w.id===active.wid);const pe=w&&w.ex.find(x=>x.n.trim()===e.orig);alts=[...new Set([e.orig,...(pe?pe.alts:[])])].filter(n=>n&&n!==e.n)}
- const all=allNames().filter(n=>!alts.includes(n)&&(!e||n!==e.n)).sort();pickCtx={mode,i,all};
- modal(`<h2>${e?'Swap '+esc(e.n):'Add exercise'}</h2>${alts.length?`<div class="xs muted">From your plan</div><div class="list">${alts.map(pickBtn).join('')}</div>`:''}
+ const all=allNames().filter(n=>!alts.includes(n)&&!inPlan.includes(n)&&(!e||n!==e.n)).sort();pickCtx={mode,i,all};
+ modal(`<h2>${e?'Swap '+esc(e.n):mode==='plan'?'Add to '+esc(cfg.split[i].name):'Add exercise'}</h2>${alts.length?`<div class="xs muted">From your plan</div><div class="list">${alts.map(pickBtn).join('')}</div>`:''}
  <input id="pq" class="txt" placeholder="Search or type a new exercise" autocomplete="off" aria-label="Search exercises"><div class="list" id="pl"></div>
+ ${mode==='plan'?'<div class="p2" style="margin-bottom:8px"><label>Sets<input id="pS" class="txt" inputmode="numeric" value="3"></label><label>Reps<input id="pR" class="txt" value="8-12"></label></div>':''}
  ${e?'<label class="chk"><input type="checkbox" id="pdef"> Make it the default in my plan</label>':''}<button class="btn flat" data-a="close">Cancel</button>`);drawPl('')}
 function pickBtn(n){const p=pr(n);return`<button class="pick" data-a="pick" data-n="${esc(n)}"><span>${esc(n)}</span><span class="xs muted">${p?'PR '+esc(prStr(p)):''}</span></button>`}
 function drawPl(q){const ql=q.trim().toLowerCase();let h=pickCtx.all.filter(n=>!ql||n.toLowerCase().includes(ql)).slice(0,40).map(pickBtn).join('');
  if(ql&&!allNames().some(n=>n.toLowerCase()===ql))h=`<button class="pick new" data-a="pick" data-n="${esc(q.trim())}">Add “${esc(q.trim())}”</button>`+h;$('#pl').innerHTML=h}
-function pick(n){const c=pickCtx;if(!c||!active)return;
+function pick(n){const c=pickCtx;if(!c)return;
+ if(c.mode==='plan'){const w=cfg.split[c.i];if(w){w.ex.push({n:n.trim(),s:Math.max(1,parseInt($('#pS').value)||3),r:$('#pR').value.trim()||'8-12',alts:[]});saveCfg()}closeM();render();toast('Added to '+(w?w.name:'plan'));return}
+ if(!active)return;
  if(c.mode==='swap'){const old=active.ex[c.i];const ne=mkEx(n,old.sets.length,old.tr,old.orig);
   const def=$('#pdef')&&$('#pdef').checked;if(def){const w=cfg.split.find(w=>w.id===active.wid);const pe=w&&w.ex.find(x=>x.n.trim()===old.orig);if(pe){pe.alts=[...new Set([old.orig,...pe.alts])].filter(a=>a!==n);pe.n=n;ne.orig=n;saveCfg()}}
   active.ex[c.i]=ne}else active.ex.push(mkEx(n,3,''));
@@ -281,8 +288,11 @@ function importData(d){if(d.cfg){cfg=fixCfg(d.cfg)}const ids=new Set(sessions.ma
 document.addEventListener('click',ev=>{if(ev.target.id==='modal'){closeM();return}
  const b=ev.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,i=+b.dataset.i,wi=+b.dataset.wi,ei=+b.dataset.ei;
  switch(a){
- case'tab':view=b.dataset.v;render();scrollTo(0,0);break;
+ case'tab':if(b.dataset.v==='today'&&view==='today')sel=null;view=b.dataset.v;render();scrollTo(0,0);break;
  case'start':start(wi);break;
+ case'sel':sel=wi;render();break;
+ case'addPlanEx':openPicker('plan',wi);break;
+ case'rmPE':if(armed(b,'pe'+wi+'-'+ei,'Sure?')){cfg.split[wi].ex.splice(ei,1);saveCfg();render()}break;
  case'feel':active.feel=active.feel===b.dataset.v?'':b.dataset.v;saveActive();render();break;
  case'tick':{const{r,i:x,j}=setOf(b);const ex=active.ex[x],s=ex.sets[j];
   if(!s.d){if(!s.r&&s.ph)s.r=s.ph;if(!s.w&&j>0)s.w=ex.sets[j-1].w;if(!num(s.r)){r.querySelector('[data-f=r]').focus();toast('Enter reps first');return}}
