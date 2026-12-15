@@ -1,5 +1,7 @@
 # Lift log
 
+[![Tests](https://github.com/akshaybuildsplus/lift-log/actions/workflows/test.yml/badge.svg)](https://github.com/akshaybuildsplus/lift-log/actions/workflows/test.yml)
+
 A small, offline-first workout tracker for a weekly split (by default **Legs A, Push, Legs B, Pull**). It is a single-page web app you install to your phone's Home Screen. No account, no server, no tracking: your data stays on your device.
 
 ![Lift log icon](icons/icon-192.png)
@@ -34,13 +36,34 @@ Everything is stored in the browser's `localStorage` on your phone. Deleting the
 No build step. Serve the folder with any static server:
 
 ```sh
-python3 -m http.server 8000
-# open http://localhost:8000
+npm start            # http://localhost:4173
 ```
+
+## Project layout
+
+| Path | What it is |
+|---|---|
+| `js/core.js` | All app logic as pure functions: PRs, progression, weekly checklist, swaps, backups. No DOM, storage or clock access, so it is fully unit tested. |
+| `index.html` | The UI: markup, styles and event handling. Calls into `LiftCore` for every decision. |
+| `sw.js`, `manifest.webmanifest`, `icons/`, `fonts/` | Offline support and Home Screen install. |
+| `tests/unit/` | Unit tests for `js/core.js` using Node's built-in test runner. |
+| `tests/e2e/` | End-to-end tests with Playwright: real browser, iPhone-sized screen, fixed clock. |
+
+## Tests
+
+```sh
+npm install
+npx playwright install chromium   # first time only
+npm test                          # unit + end-to-end
+npm run test:unit                 # fast, no browser
+npm run test:e2e                  # full app in a phone-sized browser
+```
+
+The unit tests cover the logic (rep-range progression, PR rules, Monday-based weeks, backup merging and so on). The end-to-end tests walk through real use: logging and finishing a workout, PRs, the rest timer, swaps, notes carrying over, history, records and backup restore. They also check for layout regressions such as the home title overlapping its subtitle. GitHub Actions runs both on every push and pull request.
 
 ## Tech
 
-Plain HTML, CSS and JavaScript in `index.html`, a web app manifest, and a small service worker (`sw.js`) for offline use. Hosted on GitHub Pages.
+Plain HTML, CSS and JavaScript with no framework and no build step. Hosted on GitHub Pages.
 
 ## License
 
